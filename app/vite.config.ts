@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { cutout } from './worker/cutout.ts'
 import { supernovae } from './worker/supernovae.ts'
+import { gaia } from './worker/gaia.ts'
 
 const WEEK = 7 * 24 * 3600
 const cors200 = { statuses: [200] } // only real (CORS) responses: opaque ones count several MB each against the storage quota
@@ -17,6 +18,13 @@ export default defineConfig({
       configureServer(server) {
         server.middlewares.use('/api/cutout', async (req, res) => {
           const r = await cutout(new URL(req.url ?? '', 'http://dev').searchParams)
+          res.statusCode = r.status
+          r.headers.forEach((v, k) => res.setHeader(k, v))
+          res.end(Buffer.from(await r.arrayBuffer()))
+        })
+        // and /api/gaia the worker's Gaia tiles (worker/gaia.ts)
+        server.middlewares.use('/api/gaia', async (req, res) => {
+          const r = await gaia(new URL(req.url ?? '', 'http://dev').searchParams)
           res.statusCode = r.status
           r.headers.forEach((v, k) => res.setHeader(k, v))
           res.end(Buffer.from(await r.arrayBuffer()))

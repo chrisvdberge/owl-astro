@@ -63,6 +63,14 @@ The site (coordinates, elevation, time zone, seeing, Bortle, horizon profile, bu
 and no account is needed (`app/src/lib/siteShare.ts`). The visitor sees the site page read-only (sky quality, light domes,
 directions) and can save it to their own sites.
 
+## Star diagram
+
+Tools → Star diagram (`/tools/stars`) plots the stars in your own image by colour and true brightness (a Hertzsprung–Russell
+diagram). The image is plate-solved in the browser (`app/src/lib/platesolve.ts`, from a target and a field width) and never
+uploaded; the Gaia DR3 stars over it are matched to its stars (`app/src/lib/stardiagram.ts`), and those with a parallax known
+to 10% are drawn. Gaia comes one sky tile at a time from ESA's archive through the worker (`/api/gaia`, `app/worker/gaia.ts`),
+cached at the edge; the solver falls back on it when the CDS tiles don't answer. No correction for dust.
+
 ## Image review
 
 Tools → Image review (`/tools/review`) gives feedback on a finished (stretched) JPEG, PNG or WebP image from its pixels alone, in the browser

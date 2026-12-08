@@ -23,6 +23,11 @@ export interface Solution {
   /** where the image's up points, degrees east of north; mirrored images have east and west swapped */
   pa: number; mirrored: boolean
   matched: number; rms: number
+  /**
+   * The fit itself: a pixel (x, y) of the solved image is at u = (x − width/2) / half, v = (y − height/2) / half (half the
+   * longer side); the polynomials cx, cy in (1, u, v[, u², uv, v²]) times s0 are degrees in the tangent plane at ra0, dec0.
+   */
+  map: { width: number; height: number; ra0: number; dec0: number; s0: number; cx: number[]; cy: number[] }
 }
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI
@@ -60,8 +65,9 @@ function histStats(h: Uint32Array, n: number): [number, number] {
 /**
  * Stars in a stretched 8-bit image: a smooth background from 32 px tiles (median and spread) is taken off, the
  * remainder smoothed, and every local peak well above the local noise measured (centroid and flux). Brightest first.
+ * `apart` is the closest two stars may be: crowded fields measured star by star want less than the solver does.
  */
-export function detectStars(img: RgbaImage, max = 200): Star[] {
+export function detectStars(img: RgbaImage, max = 200, apart = 6): Star[] {
   const { width: W, height: H, data } = img
   const L = new Float32Array(W * H)
   for (let i = 0, p = 0; i < L.length; i++, p += 4) L[i] = (data[p] + data[p + 1] + data[p + 2]) / 3
@@ -90,20 +96,21 @@ export function detectStars(img: RgbaImage, max = 200): Star[] {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += R[(y + dy) * W + x + dx]
     S[y * W + x] = s / 9
   }
-  const E = 8, cands: Star[] = []
+  const E = 8, cands: Star[] = [], reach = Math.min(3, Math.ceil(apart / 2))
   for (let y = E; y < H - E; y++)
     for (let x = E; x < W - E; x++) {
       const i = y * W + x, v = S[i]
       if (v < 4 * N[i] || v < 3) continue
       let peak = true
-      for (let dy = -3; dy <= 3 && peak; dy++) for (let dx = -3; dx <= 3; dx++) {
+      for (let dy = -reach; dy <= reach && peak; dy++) for (let dx = -reach; dx <= reach; dx++) {
         const u = S[i + dy * W + dx]
         if (u > v || (u === v && (dy < 0 || (dy === 0 && dx < 0)))) { peak = false; break }
       }
       if (!peak) continue
       let sx = 0, sy = 0, sw = 0
-      for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
-        if (dx * dx + dy * dy > 25) continue
+      const c = Math.min(5, apart)
+      for (let dy = -c; dy <= c; dy++) for (let dx = -c; dx <= c; dx++) {
+        if (dx * dx + dy * dy > c * c) continue
         const w = R[i + dy * W + dx]
         if (w > 0) { sx += w * dx; sy += w * dy; sw += w }
       }
@@ -111,7 +118,7 @@ export function detectStars(img: RgbaImage, max = 200): Star[] {
     }
   cands.sort((a, b) => b.flux - a.flux)
   // one star per blob: flat-topped (saturated) cores can have several equal peaks
-  const out: Star[] = [], cell = 6, grid = new Map<number, Star[]>()
+  const out: Star[] = [], cell = apart, grid = new Map<number, Star[]>()
   const key = (cx: number, cy: number) => cy * 100000 + cx
   for (const s of cands) {
     const cx = Math.floor(s.x / cell), cy = Math.floor(s.y / cell)
@@ -371,7 +378,7 @@ function solveAt(inp: SolveInput, cat: CatStar[], ra0: number, dec0: number, sla
   const pa = (Math.round(Math.atan2(nx, ny) * R2D * 10) / 10 + 360) % 360
   const span = (a: P, b: P) => separation(...sky(...a), ...sky(...b))
   // a normal image (north up, east left) has right = west and up = north, so det < 0
-  return { ra, dec, outline, scale: sc, fieldW: span([0, cyp], [W, cyp]), fieldH: span([cxp, 0], [cxp, H]), pa, mirrored: det > 0, matched: pairs.length, rms: rms * s0 / sc }
+  return { ra, dec, outline, scale: sc, fieldW: span([0, cyp], [W, cyp]), fieldH: span([cxp, 0], [cxp, H]), pa, mirrored: det > 0, matched: pairs.length, rms: rms * s0 / sc, map: { width: W, height: H, ra0, dec0, s0, cx: f.cx, cy: f.cy } }
 }
 
 /** Centres to try around a hint: a grid in its tangent plane, nearest first. */

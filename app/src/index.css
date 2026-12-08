@@ -441,3 +441,5 @@ header a.acctbtn.synced .sdot { background: var(--ok); } header a.acctbtn.syncin
   .istat, .ifind li, .igrid > div span, .rvcmp { break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .rvarea { break-inside: avoid-page; } .rvimg img { max-height: 60vh; object-fit: contain; }
 }
+.sdbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.sdplot { display: block; width: 100%; max-width: 760px; height: auto; border-radius: 8px; border: 1px solid var(--line); }

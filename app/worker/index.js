@@ -1,6 +1,7 @@
 // Serves the static app (./dist) and a few small proxies for data sources that do not send CORS headers.
 import { cutout } from './cutout.ts'
 import { supernovae } from './supernovae.ts'
+import { gaia } from './gaia.ts'
 import { poll } from './remote.js'
 import { checkApods } from './apod.js'
 
@@ -45,12 +46,23 @@ async function surveyCutout(request, url, ctx) {
   return res
 }
 
+/** Gaia stars of one sky tile (gaia.ts), kept in the edge cache: the catalogue never changes. */
+async function gaiaTile(request, url, ctx) {
+  const cache = caches.default
+  const hit = await cache.match(request)
+  if (hit) return hit
+  const res = await gaia(url.searchParams)
+  if (res.ok) ctx.waitUntil(cache.put(request, res.clone()))
+  return res
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url)
     if (url.pathname === '/api/cobs/comets') return cobsComets(request, ctx)
     if (url.pathname === '/api/supernovae') return brightSupernovae(request, ctx)
     if (url.pathname === '/api/cutout') return surveyCutout(request, url, ctx)
+    if (url.pathname === '/api/gaia') return gaiaTile(request, url, ctx)
     return env.ASSETS.fetch(request)
   },
 
